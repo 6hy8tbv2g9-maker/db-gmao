@@ -3706,13 +3706,14 @@ ${RLV_COMPTEURS.map(c=>`<div class="fi"><label class="fl">${c.lb} (${c.u})</labe
 <div style="font-size:12px;font-weight:800;color:${C.accent};text-transform:uppercase;letter-spacing:.05em;margin:14px 0 4px">2 · Head statistics</div>
 <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Machine : connexion admin → bonhomme rouge → écran 9.0 → « Statistics H1-H2 », « H3-H6 », « H7-H10 ». Ouvrir uniquement les têtes qui ont des défauts et saisir le compteur de chaque étape (1 à 20). Cases vides = 0.</div>
 ${RLV_TETES.map(teteBloc).join('')}
-<div class="fi" style="margin-top:12px"><label class="fl">Reset des statistiques (facultatif)</label>
+<div class="fi" style="margin-top:12px"><label class="fl">Reset des statistiques *</label>
 <select class="inp" id="rlv-reset-etat" onchange="rlvMajReset()">
+<option value="">— à renseigner —</option>
 <option value="apres">Je les fais juste après</option>
 <option value="fait">✅ C'est fait (compteurs + H1 à H10)</option>
 <option value="impossible">⚠ Je n'ai pas pu les faire</option>
 </select></div>
-<div id="rlv-reset-aide" style="font-size:11px;color:var(--muted);margin:-6px 0 12px">Le relevé s'enregistre dans tous les cas.</div>
+<div id="rlv-reset-aide" style="font-size:11px;color:var(--muted);margin:-6px 0 12px">Réponds dans tous les cas : le relevé s'enregistre quelle que soit la réponse.</div>
 <div class="fi"><label class="fl">Observations / problèmes rencontrés</label><textarea class="ta" id="rlv-obs" placeholder="Arrêts, fuites, alarmes…"></textarea></div>
 <button class="bp" onclick="saveReleve()">Enregistrer le relevé</button>
 </div>`);
@@ -4231,7 +4232,8 @@ if (el) { el.textContent = tot; el.style.color = tot ? C.warning : 'var(--muted)
 function rlvMajReset() {
 const v = document.getElementById('rlv-reset-etat')?.value;
 const el = document.getElementById('rlv-reset-aide'); if (!el) return;
-el.innerHTML = v === 'impossible'
+el.innerHTML = !v ? `Réponds dans tous les cas : le relevé s'enregistre quelle que soit la réponse.`
+: v === 'impossible'
 ? `<span style="color:${C.warning}">Pas de souci, le relevé s'enregistre quand même. Dis pourquoi dans les observations : les compteurs du poste suivant repartiront de ce total, la maintenance en tiendra compte.</span>`
 : v === 'fait' ? `Parfait, le poste suivant repartira de zéro.`
 : `Le relevé s'enregistre dans tous les cas.`;
@@ -4243,6 +4245,8 @@ const poste = document.getElementById('rlv-poste').value;
 const operateur = document.getElementById('rlv-op').value.trim();
 if (!date) { alert('Date obligatoire'); return; }
 if (!operateur) { alert('Nom de l\'opérateur obligatoire'); return; }
+const resetEtat = document.getElementById('rlv-reset-etat')?.value || '';
+if (!resetEtat) { alert('Indiquez où en sont les Reset des statistiques.\n\nSi vous n\'avez pas pu les faire, choisissez « Je n\'ai pas pu les faire » : le relevé sera enregistré quand même.'); return; }
 const compteurs = {};
 let manquants = [];
 RLV_COMPTEURS.forEach(c => {
@@ -4261,8 +4265,7 @@ const row = {
 id: uid(), date, poste, operateur, userId: currentUser?.id || null,
 machine: 'Laveuse-remplisseuse', equipementId: eq?.id || null,
 compteurs, defauts,
-resetEtat: document.getElementById('rlv-reset-etat')?.value || 'apres',
-resetFait: (document.getElementById('rlv-reset-etat')?.value || '') === 'fait',
+resetEtat, resetFait: resetEtat === 'fait',
 observations: document.getElementById('rlv-obs').value, createdAt: new Date().toISOString(),
 };
 S.releves = [...S.releves, row];
