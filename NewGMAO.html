@@ -1016,6 +1016,7 @@ dateAjout: 'date_ajout',
 piecesPrevues: 'pieces_prevues',
 userId: 'user_id',
 resetFait: 'reset_fait',
+resetEtat: 'reset_etat',
 createdAt: 'created_at',
 };
 const snakeToCamel = Object.fromEntries(Object.entries(camelToSnake).map(([k,v])=>[v,k]));
@@ -3585,7 +3586,7 @@ const [src, legende] = Object.values(RLV_PHOTOS).flat()[i];
 openModal(`<div class="mh"></div><div class="mhd"><span class="mt">📷 Écran machine</span><button class="mc" onclick="closeModal()">×</button></div>
 <div class="mb"><img src="${src}" alt="" style="width:100%;border-radius:10px;display:block"/><div style="font-size:12px;color:var(--muted);margin-top:8px">${esc(legende)}</div></div>`);
 }
-const RLV_ALERTE_RESET = `<b style="color:var(--text)">⚠ Toujours enregistrer AVANT le reset</b>, sinon les défauts du poste sont perdus. Cocher la case « J'ai fait les Reset » si vous les faites juste après.`;
+const RLV_ALERTE_RESET = `<b style="color:var(--text)">⚠ Toujours enregistrer AVANT le reset</b>, sinon les défauts du poste sont perdus. Indiquer ensuite si les Reset ont été faits. Si vous n'y arrivez pas, choisir « Je n'ai pas pu » : le relevé s'enregistre quand même.`;
 const isRlvEq = e => /laveuse|remplisseuse|combi/i.test(e?.nom||'');
 const rlvEq = () => S.eq.find(isRlvEq);
 function ouvrirReleve() { closeModal(); S.page='releves'; render(); setTimeout(modalReleve, 50); }
@@ -3705,10 +3706,13 @@ ${RLV_COMPTEURS.map(c=>`<div class="fi"><label class="fl">${c.lb} (${c.u})</labe
 <div style="font-size:12px;font-weight:800;color:${C.accent};text-transform:uppercase;letter-spacing:.05em;margin:14px 0 4px">2 · Head statistics</div>
 <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Machine : connexion admin → bonhomme rouge → écran 9.0 → « Statistics H1-H2 », « H3-H6 », « H7-H10 ». Ouvrir uniquement les têtes qui ont des défauts et saisir le compteur de chaque étape (1 à 20). Cases vides = 0.</div>
 ${RLV_TETES.map(teteBloc).join('')}
-<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:12px 0;cursor:pointer">
-<input type="checkbox" id="rlv-reset" style="width:20px;height:20px;flex-shrink:0;margin-top:1px"/>
-<span>J'ai fait les Reset (compteurs + H1 à H10) après le relevé</span>
-</label>
+<div class="fi" style="margin-top:12px"><label class="fl">Reset des statistiques (facultatif)</label>
+<select class="inp" id="rlv-reset-etat" onchange="rlvMajReset()">
+<option value="apres">Je les fais juste après</option>
+<option value="fait">✅ C'est fait (compteurs + H1 à H10)</option>
+<option value="impossible">⚠ Je n'ai pas pu les faire</option>
+</select></div>
+<div id="rlv-reset-aide" style="font-size:11px;color:var(--muted);margin:-6px 0 12px">Le relevé s'enregistre dans tous les cas.</div>
 <div class="fi"><label class="fl">Observations / problèmes rencontrés</label><textarea class="ta" id="rlv-obs" placeholder="Arrêts, fuites, alarmes…"></textarea></div>
 <button class="bp" onclick="saveReleve()">Enregistrer le relevé</button>
 </div>`);
@@ -4224,6 +4228,15 @@ const el = document.getElementById('rlv-tot-'+n);
 if (el) { el.textContent = tot; el.style.color = tot ? C.warning : 'var(--muted)'; }
 }
 
+function rlvMajReset() {
+const v = document.getElementById('rlv-reset-etat')?.value;
+const el = document.getElementById('rlv-reset-aide'); if (!el) return;
+el.innerHTML = v === 'impossible'
+? `<span style="color:${C.warning}">Pas de souci, le relevé s'enregistre quand même. Dis pourquoi dans les observations : les compteurs du poste suivant repartiront de ce total, la maintenance en tiendra compte.</span>`
+: v === 'fait' ? `Parfait, le poste suivant repartira de zéro.`
+: `Le relevé s'enregistre dans tous les cas.`;
+}
+
 async function saveReleve() {
 const date = document.getElementById('rlv-date').value;
 const poste = document.getElementById('rlv-poste').value;
@@ -4247,7 +4260,9 @@ const eq = rlvEq();
 const row = {
 id: uid(), date, poste, operateur, userId: currentUser?.id || null,
 machine: 'Laveuse-remplisseuse', equipementId: eq?.id || null,
-compteurs, defauts, resetFait: document.getElementById('rlv-reset').checked,
+compteurs, defauts,
+resetEtat: document.getElementById('rlv-reset-etat')?.value || 'apres',
+resetFait: (document.getElementById('rlv-reset-etat')?.value || '') === 'fait',
 observations: document.getElementById('rlv-obs').value, createdAt: new Date().toISOString(),
 };
 S.releves = [...S.releves, row];
@@ -4271,7 +4286,7 @@ ${RLV_COMPTEURS.map(k=>`<div style="display:flex;justify-content:space-between;p
 </div>
 <div style="font-size:12px;font-weight:800;color:${C.accent};text-transform:uppercase;letter-spacing:.05em;margin:4px 0 8px">Head statistics · ${rlvTotalDef(r)} défaut(s)</div>
 ${tetes.length?tetes.map(t=>`<div style="padding:8px 12px;background:var(--surface2);border-radius:8px;margin-bottom:6px;font-size:13px"><b>Tête ${t.n}</b> <span style="color:var(--muted);font-size:11px">${t.g}</span><div style="font-size:12px;color:var(--muted);margin-top:3px">${Object.entries(r.defauts[t.n]).sort((a,b)=>a[0]-b[0]).map(([e,v])=>`étape ${e} : <b style="color:${C.warning}">${v}</b>`).join(' · ')}</div></div>`).join(''):`<div style="font-size:13px;color:${C.success};margin-bottom:8px">Aucun défaut de tête</div>`}
-<div style="font-size:12px;margin:10px 0">${r.resetFait?'✅ Statistiques remises à zéro après relevé':'⚠ Statistiques non remises à zéro'}</div>
+<div style="font-size:12px;margin:10px 0">${r.resetEtat==='impossible'?`<span style="color:${C.warning}">⚠ Reset impossible sur ce poste</span>`:(r.resetFait?'✅ Statistiques remises à zéro après relevé':'Statistiques à remettre à zéro juste après')}</div>
 ${r.observations?`<div class="fi"><label class="fl">Observations</label><div style="font-size:13px;white-space:pre-wrap">${esc(r.observations)}</div></div>`:''}
 ${canDelete()?`<button class="bd" onclick="delReleve('${r.id}')">Supprimer ce relevé</button>`:''}
 </div>`);
