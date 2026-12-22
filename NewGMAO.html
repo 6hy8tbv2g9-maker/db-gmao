@@ -994,6 +994,8 @@ equipementId: 'equipement_id',
 dateMAJ: 'date_maj',
 dateCreation: 'date_creation',
 datePrevue: 'date_prevue',
+vuPar: 'vu_par',
+vuLe: 'vu_le',
 dateCloture: 'date_cloture',
 dateDebut: 'date_debut',
 dateFin: 'date_fin',
@@ -2601,6 +2603,37 @@ ${late?badge('retard',C.danger):''}
 ${canWrite()?`<button class="fab" onclick="modalOT(null)">+</button>`:""}`;
 }
 
+// ── Accusé de lecture d'un OT ──
+const vuDateFr = v => { try { return new Date(v).toLocaleString('fr-FR',{weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(e) { return ''; } };
+function vuHtml(f) {
+if (f.vuPar) return `<div style="background:rgba(63,185,80,.1);border-left:3px solid ${C.success};border-radius:8px;padding:11px 13px;margin-bottom:14px;font-size:12px">
+<b style="color:${C.success}">✅ Pris connaissance</b><br><span style="color:var(--muted)">par ${esc(f.vuPar)} · ${esc(vuDateFr(f.vuLe))}</span></div>`;
+if (!canWrite()) return '';
+return `<div style="background:rgba(232,151,10,.1);border-left:3px solid ${C.accent};border-radius:8px;padding:11px 13px;margin-bottom:14px">
+<div style="font-size:12px;color:var(--muted);margin-bottom:8px">Personne n'a encore confirmé avoir lu cet OT.</div>
+<button class="bs" style="width:100%;font-weight:800;color:${C.accent};border-color:${C.accent}66" onclick="marquerVu('${f.id}')">✅ J'ai pris connaissance de cet OT</button></div>`;
+}
+async function marquerVu(id) {
+const ot = S.ots.find(o => o.id === id); if (!ot) return;
+const updated = { ...ot, vuPar: rlvMoi(), vuLe: new Date().toISOString() };
+S.ots = S.ots.map(o => o.id === id ? updated : o);
+await syncSave('ots', updated);
+showToast('Merci, c\'est noté', C.success);
+render(); modalOT(id);
+}
+
+// ── Lien direct vers un OT : ...NewGMAO.html#ot=OT-044 ──
+function ouvrirLienOT() {
+const m = (location.hash || '').match(/^#ot=(.+)$/i);
+if (!m) return;
+const cle = decodeURIComponent(m[1]).trim().toLowerCase();
+history.replaceState(null, '', location.pathname + location.search);
+const ot = S.ots.find(o => (o.numero||'').toLowerCase() === cle || o.id === cle);
+if (!ot) { showToast('OT introuvable', C.warning); return; }
+S.page = 'ots'; render();
+setTimeout(() => modalOT(ot.id), 120);
+}
+
 function modalOT(id) {
 const ot=id?S.ots.find(o=>o.id===id):null;
 const isN=!ot;
@@ -2639,6 +2672,7 @@ openModal(`
 <button class="mc" onclick="closeModal()">×</button>
 </div>
 <div class="mb">
+${isN?'':vuHtml(f)}
 <div class="fi"><label class="fl">Titre *</label><input class="inp" id="ott" value="${esc(f.titre)}" placeholder="Description de l'intervention"/></div>
 <div class="fi"><label class="fl">Équipement</label><select class="sel" id="oteq">
 <option value="">— Sélectionner —</option>
@@ -6009,6 +6043,7 @@ showToast('Erreur · cache local', '#f85149');
 initInProgress = false;
 render();
 setTimeout(checkAnnonce, 500);
+setTimeout(ouvrirLienOT, 700);
 }
 
 // ═══════════════════════════════════
